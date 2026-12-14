@@ -1,0 +1,77 @@
+{
+  "name": "@nexavoxa/web",
+  "version": "0.1.0",
+  "description": "Start a NexaVoxa voice call from a web page with a publishable key, and follow it: transcripts, the agent's state and how the call ended.",
+  "license": "MIT",
+  "author": "NexaVoxa",
+  "homepage": "https://www.nexavoxa.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/villaextech/nexavoxa-sdk-web.git"
+  },
+  "bugs": {
+    "url": "https://github.com/villaextech/nexavoxa-sdk-web/issues"
+  },
+  "keywords": [
+    "nexavoxa",
+    "voice",
+    "voice-agent",
+    "ai",
+    "webrtc",
+    "browser",
+    "livekit",
+    "sdk"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.cts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tests/tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "check:package": "attw --pack . && publint --strict",
+    "smoke": "node scripts/smoke.mjs",
+    "prepublishOnly": "npm run build"
+  },
+  "dependencies": {
+    "livekit-client": "^2.18.4"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.6",
+    "@eslint/js": "^9.39.5",
+    "@types/node": "^20.19.43",
+    "eslint": "^9.39.5",
+    "jsdom": "^29.1.1",
+    "publint": "^0.3.25",
+    "tsup": "^8.5.1",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.75.0",
+    "vite": "^6.4.6",
+    "vitest": "^3.2.7"
+  }
+}
