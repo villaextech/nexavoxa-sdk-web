@@ -1,0 +1,192 @@
+<!doctype html>
+<!--
+  A real call from a web page, with @nexavoxa/web.
+
+  1. Build the package:      npm run build
+  2. Serve the repository:   python3 -m http.server 8080   (or: npx http-server -p 8080)
+  3. Open:                   http://localhost:8080/examples/basic.html
+
+  The publishable key must list this page's origin, exactly: http://localhost:8080. Every call is
+  real and billed to the agent's owner.
+
+  The import map loads livekit-client from a CDN, because a browser can't resolve the bare name
+  "livekit-client" that the package imports. A bundler (Vite, webpack, Next.js) does that for you.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NexaVoxa web call</title>
+    <script type="importmap">
+      { "imports": { "livekit-client": "https://cdn.jsdelivr.net/npm/livekit-client@2.26.3/+esm" } }
+    </script>
+    <style>
+      body { font: 15px/1.5 system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+      label { display: block; margin: 0.5rem 0; }
+      input, select { font: inherit; width: 100%; box-sizing: border-box; padding: 0.3rem; }
+      button { font: inherit; padding: 0.4rem 0.9rem; margin-right: 0.4rem; }
+      #state { margin: 1rem 0; padding: 0.6rem; background: #f3f4f6; border-radius: 6px; }
+      #transcript { list-style: none; padding: 0; }
+      #transcript li { margin: 0.3rem 0; }
+      #transcript li.partial { color: #6b7280; }
+      #transcript li .who { font-weight: 600; margin-right: 0.4rem; }
+      #log { font: 12px/1.4 ui-monospace, monospace; white-space: pre-wrap; color: #374151; }
+      .error { color: #b91c1c; }
+    </style>
+  </head>
+  <body>
+    <h1>Talk to your agent</h1>
+
+    <label>
+      Publishable key
+      <input id="key" placeholder="pk_..." autocomplete="off" spellcheck="false" />
+    </label>
+    <label>
+      API
+      <select id="api">
+        <option value="https://api.nexavoxa.com">Production (api.nexavoxa.com)</option>
+        <option value="https://api-staging.nexavoxa.com">Staging (api-staging.nexavoxa.com)</option>
+      </select>
+    </label>
+    <label>
+      Turnstile token (only when the key's captcha_enabled is on)
+      <input id="turnstile" placeholder="optional" autocomplete="off" />
+    </label>
+
+    <p>
+      <button id="start">Start call</button>
+      <button id="mute" disabled>Mute</button>
+      <button id="end" disabled>End call</button>
+      <button id="audio" hidden>Click to hear the agent</button>
+    </p>
+
+    <div id="state">Not started.</div>
+    <ul id="transcript"></ul>
+    <h2>Events</h2>
+    <div id="log"></div>
+
+    <script type="module">
+      import { APIError, startCall } from "../dist/index.js";
+
+      const $ = (id) => document.getElementById(id);
+      const keyInput = $("key");
+      const apiSelect = $("api");
+      keyInput.value = localStorage.getItem("nexavoxa-example-key") ?? "";
+      apiSelect.value = localStorage.getItem("nexavoxa-example-api") ?? apiSelect.value;
+
+      let call = null;
+      const view = { status: "", agent: "", you: false, them: false };
+      const lines = new Map(); // transcript segment id -> <li>
+
+      function log(text, isError = false) {
+        const line = document.createElement("div");
+        line.textContent = `${new Date().toLocaleTimeString()}  ${text}`;
+        if (isError) line.className = "error";
+        $("log").prepend(line);
+      }
+
+      function render() {
+        $("state").textContent =
+          `Call: ${view.status || "-"}   Agent: ${view.agent || "-"}` +
+          `   ${view.you ? "You are speaking. " : ""}${view.them ? "The agent is speaking." : ""}`;
+      }
+
+      function describe(error) {
+        let text = `${error.name}: ${error.message}`;
+        if (error instanceof APIError && error.retryAfter !== null) {
+          text += ` (try again in ${error.retryAfter} s)`;
+        }
+        return text;
+      }
+
+      $("start").addEventListener("click", async () => {
+        const publicKey = keyInput.value.trim();
+        localStorage.setItem("nexavoxa-example-key", publicKey);
+        localStorage.setItem("nexavoxa-example-api", apiSelect.value);
+        $("start").disabled = true;
+        $("transcript").replaceChildren();
+        lines.clear();
+        view.status = "starting";
+        render();
+        try {
+          call = await startCall({
+            publicKey,
+            baseURL: apiSelect.value,
+            turnstileToken: $("turnstile").value.trim() || undefined,
+            metadata: { page: location.pathname },
+          });
+        } catch (error) {
+          log(describe(error), true);
+          view.status = "not started";
+          render();
+          $("start").disabled = false;
+          return;
+        }
+        log(`started ${call.id}`);
+
+        call.on("connecting", () => {
+          view.status = "connecting";
+          render();
+        });
+        call.on("connected", () => {
+          view.status = "connected";
+          render();
+          $("mute").disabled = false;
+          $("end").disabled = false;
+          log("connected");
+        });
+        call.on("agentState", (state) => {
+          view.agent = state;
+          render();
+        });
+        call.on("userSpeaking", (speaking) => {
+          view.you = speaking;
+          render();
+        });
+        call.on("agentSpeaking", (speaking) => {
+          view.them = speaking;
+          render();
+        });
+        call.on("transcript", ({ id, role, text, final }) => {
+          let li = lines.get(id);
+          if (!li) {
+            li = document.createElement("li");
+            lines.set(id, li);
+            $("transcript").append(li);
+          }
+          const who = document.createElement("span");
+          who.className = "who";
+          who.textContent = role === "user" ? "You" : "Agent";
+          li.replaceChildren(who, document.createTextNode(text));
+          li.className = final ? "final" : "partial";
+        });
+        call.on("muted", () => ($("mute").textContent = "Unmute"));
+        call.on("unmuted", () => ($("mute").textContent = "Mute"));
+        call.on("audioBlocked", () => ($("audio").hidden = false));
+        call.on("error", (error) => log(describe(error), true));
+        call.on("ended", ({ reason }) => {
+          view.status = `ended (${reason})`;
+          view.you = view.them = false;
+          render();
+          log(`ended: ${reason}`);
+          $("start").disabled = false;
+          $("mute").disabled = true;
+          $("end").disabled = true;
+          $("audio").hidden = true;
+          $("mute").textContent = "Mute";
+          call = null;
+        });
+      });
+
+      $("mute").addEventListener("click", () => {
+        if (!call) return;
+        void (call.muted ? call.unmute() : call.mute());
+      });
+      $("end").addEventListener("click", () => void call?.end());
+      $("audio").addEventListener("click", async () => {
+        await call?.startAudio();
+        $("audio").hidden = true;
+      });
+    </script>
+  </body>
+</html>
