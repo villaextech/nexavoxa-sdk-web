@@ -27,4 +27,9 @@ The first release.
   hides a refusal (an origin missing from the key's `allowed_origins`), `MicrophoneError` with a
   `reason`, `CallConnectionError`, and `BrowserRequiredError` under server-side rendering.
 - ESM and CommonJS builds with type declarations; `livekit-client` 2.18 or later as a dependency.
-- `examples/basic.html`, a page that makes a real call.
+- The voice widget, `dist/widget.js`: one script tag with `data-key="pk_..."` puts a call button on any
+  website, with a panel for the call's state, the transcript, mute, hang up and a plain sentence for
+  each failure. Options as `data-*` attributes or through `window.NexaVoxaWidget`; its own words in
+  English, Spanish, Urdu and Arabic; your Turnstile when the key asks for it. livekit-client comes in
+  a second file, `dist/widget-call.js`, only when a visitor starts a call.
+- `examples/basic.html` and `examples/widget.html`, pages that make a real call.
