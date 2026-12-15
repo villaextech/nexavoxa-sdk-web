@@ -1,0 +1,86 @@
+<!doctype html>
+<!--
+  The voice widget on a page.
+
+  1. Build the package:      npm run build
+  2. Serve the repository:   python3 -m http.server 8080   (or: npx http-server -p 8080)
+  3. Open:                   http://localhost:8080/examples/widget.html
+
+  The publishable key must list this page's origin, exactly: http://localhost:8080. Every call is
+  real and billed to the agent's owner.
+
+  On your own website you need none of the code below, only this one line before </body>:
+
+  <script src="https://cdn.jsdelivr.net/npm/@nexavoxa/web@0/dist/widget.js" data-key="pk_..." async></script>
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NexaVoxa voice widget</title>
+    <style>
+      body { font: 15px/1.5 system-ui, sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; }
+      body.dark { background: #0f172a; color: #e2e8f0; }
+      label { display: block; margin: 0.6rem 0; }
+      input, select { font: inherit; width: 100%; box-sizing: border-box; padding: 0.3rem; }
+      button { font: inherit; padding: 0.4rem 0.9rem; margin: 0 0.4rem 0.4rem 0; }
+      #error { color: #dc2626; }
+    </style>
+  </head>
+  <body>
+    <h1>The voice widget</h1>
+    <form id="options">
+      <label>Publishable key <input name="key" placeholder="pk_..." autocomplete="off" required /></label>
+      <label>
+        API
+        <select name="baseUrl">
+          <option value="https://api.nexavoxa.com">Production (api.nexavoxa.com)</option>
+          <option value="https://api-staging.nexavoxa.com">Staging (api-staging.nexavoxa.com)</option>
+        </select>
+      </label>
+      <label>Title <input name="title" placeholder="Talk to us" /></label>
+      <label>Colour <input name="color" type="color" value="#2563eb" /></label>
+      <label>
+        Position
+        <select name="position"><option>right</option><option>left</option></select>
+      </label>
+      <label>
+        Language
+        <select name="lang"><option>en</option><option>es</option><option>ur</option><option>ar</option></select>
+      </label>
+      <label>
+        Turnstile site key (only when the key's Turnstile is on)
+        <input name="turnstileSiteKey" placeholder="optional" autocomplete="off" />
+      </label>
+      <button>Show the widget</button>
+      <button type="button" id="talk">Call from this button</button>
+      <button type="button" id="dark">Dark page</button>
+    </form>
+    <p id="error" role="alert"></p>
+
+    <!-- No data-key: the code below adds the widget, with the options of the form. -->
+    <script src="../dist/widget.js"></script>
+    <script>
+      const form = document.getElementById("options");
+      form.key.value = localStorage.getItem("nexavoxa-example-key") ?? "";
+      form.baseUrl.value = localStorage.getItem("nexavoxa-example-api") ?? form.baseUrl.value;
+      let widget = null;
+
+      form.onsubmit = (event) => {
+        event.preventDefault();
+        localStorage.setItem("nexavoxa-example-key", form.key.value.trim());
+        localStorage.setItem("nexavoxa-example-api", form.baseUrl.value);
+        document.getElementById("error").textContent = "";
+        widget?.destroy();
+        widget = null;
+        try {
+          widget = NexaVoxaWidget.create(Object.fromEntries(new FormData(form)));
+        } catch (error) {
+          document.getElementById("error").textContent = error.message;
+        }
+      };
+      document.getElementById("talk").onclick = () => widget?.start();
+      document.getElementById("dark").onclick = () => document.body.classList.toggle("dark");
+    </script>
+  </body>
+</html>

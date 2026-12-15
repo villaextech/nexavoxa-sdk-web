@@ -6,3 +6,5 @@ coverage/
 e2e.local.json
 .env
 .env.*
+test-results/
+playwright-report/

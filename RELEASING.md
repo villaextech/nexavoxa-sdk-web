@@ -28,7 +28,7 @@ copy of the OpenAPI document.
 
 - It is public, with `main` as the default branch.
 - Protect `main`: pull requests only, with the checks from `ci.yml` required (`Node 20`,
-  `Node 22`, `Node 24` and `Package checks`).
+  `Node 22`, `Node 24`, `Package checks` and `Widget in a browser`).
 - Settings → Environments: create `npm`. In it:
   - Required reviewers: at least one maintainer, so every publish waits for a click.
   - Deployment branches and tags → Selected: add a tag rule, `v*`.
@@ -74,7 +74,8 @@ Then, on npmjs.com → the `@nexavoxa/web` package → Settings:
 3. Open a pull request to `main`. Merge it once the checks pass.
 4. Make a real call with `examples/basic.html` against staging (a staging `pk_` key whose
    `allowed_origins` include `http://localhost:8080`): the agent answers, both sides'
-   transcripts show, mute works, and hanging up from either side ends the call.
+   transcripts show, mute works, and hanging up from either side ends the call. Do the same with
+   `examples/widget.html`.
 5. Tag the merge commit on `main` and push the tag:
 
    ```sh
@@ -86,6 +87,11 @@ Then, on npmjs.com → the `@nexavoxa/web` package → Settings:
 6. In the Actions tab, open the publish run. The `build` job runs every check. Approve the
    `publish` job when it asks (that is the environment's reviewer step).
 7. Check the package page: the new version, and its provenance (npm shows "Provenance").
+8. Check that the widget's address serves the new version. Websites use
+   `https://cdn.jsdelivr.net/npm/@nexavoxa/web@0/dist/widget.js`, so **every 0.x release reaches them
+   without a change on their side**, in about a week at most (jsDelivr and browsers cache a version
+   range; to hurry it, purge the address at <https://www.jsdelivr.com/tools/purge>). So no 0.x release may
+   rename or drop a `data-*` attribute or a `NexaVoxaWidget` method.
 
 A published version can never be replaced on npm. If a release is wrong, fix it and release the
 next patch version.
@@ -102,4 +108,5 @@ next patch version.
   `lk.agent.state` attribute, and the agent ending a call by deleting the room. After a
   livekit-agents upgrade on the agent, make a real call before the next release.
 - **livekit-client**: the dependency range starts at 2.18. A new major version needs a release
-  here; the unit tests mock the `Room`, so check a real call too.
+  here; the unit tests mock the `Room`, so check a real call too. The widget bundles the version in
+  `package-lock.json`, so a security fix in livekit-client needs a release here as well.
