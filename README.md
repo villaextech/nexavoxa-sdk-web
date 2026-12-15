@@ -5,7 +5,8 @@ key (`pk_...`), and follow what happens during it. No backend and no API key: th
 for a call, joins it over WebRTC with [livekit-client](https://www.npmjs.com/package/livekit-client),
 sends the visitor's microphone and plays the agent.
 
-- one function to start a call, and one object to listen to;
+- a ready-made [call button](#voice-widget-one-line-no-code) you paste into any website;
+- or one function to start a call, and one object to listen to;
 - live transcripts of both sides, one line per utterance, updated as it is heard;
 - the agent's state (listening, thinking, speaking) and who is speaking now;
 - mute, unmute and hang up;
@@ -19,6 +20,96 @@ mode. To try the flow without a charge, start the call from your server with a s
 
 Documentation: [Calls from a browser](https://nexavoxa.com/help/integrations/platforms/browser-calls)
 covers the publishable keys, their limits and the API underneath.
+
+## Voice widget: one line, no code
+
+Paste this before `</body>` on your website, with your agent's publishable key:
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/@nexavoxa/web@0/dist/widget.js" data-key="pk_..." async></script>
+```
+
+A button appears in the corner. It opens a small panel where the visitor starts the call, sees what
+is said, mutes the microphone and hangs up. When a call can't start, the panel says why in a plain
+sentence, and the browser's console tells you what to fix. The microphone is only asked for after
+the visitor presses Start. The key must list your website (see [Origins and CORS](#origins-and-cors)).
+
+### Options
+
+Add them to the script tag. A value that isn't valid is ignored, with a warning in the console; only
+a missing or wrong key, or a wrong API address, leaves the button out.
+
+| Attribute | Value |
+| --- | --- |
+| `data-key` | The publishable key, `pk_...`. Required. |
+| `data-title` | The name at the top of the panel, up to 80 characters. The API doesn't give the agent's name, so put it here. |
+| `data-button-label` | The words on the button, up to 40 characters. Empty (`data-button-label=""`) leaves only the icon. |
+| `data-greeting` | What the panel says before the call, up to 400 characters. |
+| `data-color` | `#rrggbb` or `#rgb`. The text on it turns black or white, whichever reads better. Default `#2563eb`. |
+| `data-position` | `right` (default) or `left`. |
+| `data-bottom` | Pixels between the button and the bottom of the page, 0 to 400, for a page with something else there. Default 20. |
+| `data-theme` | `light`, `dark` or `auto` (default: whichever suits the page's background). |
+| `data-lang` | The language of the widget's own words: `en`, `es`, `ur` or `ar`. Default: the page's `lang`, else English. It does not change the language the agent speaks. |
+| `data-turnstile-sitekey` | Your Turnstile widget's site key. Required when the key's Turnstile is on; the widget then runs the check for each call. |
+| `data-base-url` | Another API address, such as `https://api-staging.nexavoxa.com`. |
+
+### From your page's code
+
+`window.NexaVoxaWidget` is there once the script has loaded:
+
+```js
+// Your own button, as well as the widget's. Call start() from a click: without one it only opens
+// the panel, and the visitor presses Start there.
+myButton.onclick = () => NexaVoxaWidget.start();
+
+NexaVoxaWidget.open(); // also close() (a call goes on), end() (hang up) and destroy() (remove it)
+```
+
+Without `data-key` on the tag, nothing shows until your code adds the widget, which suits a tag
+manager or a page that decides who sees it. The options have the same names in camelCase:
+
+```js
+const widget = NexaVoxaWidget.create({ key: "pk_...", title: "Maya", turnstileSiteKey: "0x4AAA..." });
+widget.start(); // and open(), close(), end(), destroy()
+```
+
+`create` throws when the key or the API address is wrong. `NexaVoxaWidget.get("pk_...")` finds a
+widget again; the methods on `NexaVoxaWidget` itself act on the first one.
+
+- **The same tag twice**, or a script loaded again, is still one button. Tags with different keys are
+  one button each, one above the other, and one call at a time.
+- **Single-page apps**: the widget stays when you change page, even if the framework replaces the
+  page's content, and a call goes on. To show it on some pages only, call `destroy()` when leaving
+  them.
+- The widget lives in a shadow root: your CSS doesn't change it, and its CSS doesn't change your page.
+
+### What it loads
+
+| File | Size (gzip) | When |
+| --- | --- | --- |
+| `widget.js` | 14 KB | With the page (`async`: it doesn't hold the page up). |
+| `widget-call.js` | 168 KB | When the visitor starts a call. It holds livekit-client. |
+
+The second file always comes at exactly the first one's version, from the same place. `@0` in the
+address brings you our fixes as we release them; to choose the moment yourself, name a version
+(`@0.1.0`). To host the files yourself, copy `dist/widget.js` and `dist/widget-call.js` from the npm package into one folder (with
+`widget-call.LICENSES.txt`, the licences of the code inside). On another domain than the page, the
+second one needs an `Access-Control-Allow-Origin` header.
+
+### Content-Security-Policy
+
+A site with a strict policy has to allow:
+
+```text
+script-src  https://cdn.jsdelivr.net
+connect-src https://api.nexavoxa.com https://*.livekit.cloud wss://*.livekit.cloud
+```
+
+and, with Turnstile, `https://challenges.cloudflare.com` in both `script-src` and `frame-src`. No
+`style-src` entry is needed. If your site sends a `Permissions-Policy`, it must not switch the
+`microphone` off. In an `<iframe>`, the frame needs `allow="microphone"`.
+
+With nonces, add yours to the tag, and still allow `https://cdn.jsdelivr.net` for the second file.
 
 ## Install
 
@@ -221,9 +312,7 @@ The page calls the API from your website, so the browser applies CORS:
   cookies. The browser sends it without a preflight.
 - When the origin is not allowed, the API answers without CORS headers, so the browser hides the
   answer from the page: `startCall` rejects with an `OriginNotAllowedError`, and the browser's
-  console shows a CORS error. Until the API knows the key it can't know which origins to allow, so
-  an unknown `public_key`, too many calls from one address and a body over 4 KB look the same to
-  the page.
+  console shows a CORS error. Every other refusal can be read by the page, and has its own error.
 - A page opened from a file (`file://`) has no origin, and is always refused: serve it from a local
   web server instead.
 
@@ -298,6 +387,7 @@ await room.connect(url, token);
 [`examples/basic.html`](./examples/basic.html) makes a real call: run `npm run build`, serve the
 repository (`python3 -m http.server 8080`), open `http://localhost:8080/examples/basic.html`, and
 type a publishable key whose `allowed_origins` include `http://localhost:8080`.
+[`examples/widget.html`](./examples/widget.html) shows the widget the same way.
 
 ## Browsers
 

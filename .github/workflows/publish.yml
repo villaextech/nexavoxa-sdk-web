@@ -77,6 +77,8 @@ jobs:
           npx attw --pack .
           npx publint --strict
           npm run smoke
+          npx playwright install --with-deps chromium
+          npm run test:widget
       # The tarball goes to the runner's temp folder, outside the checkout.
       - name: Pack
         id: pack
