@@ -6,10 +6,11 @@
 //
 // Run `npm run build` first. Usage: node scripts/smoke.mjs [--keep]
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const keep = process.argv.includes("--keep");
@@ -43,6 +44,14 @@ try {
   )) {
     throw new Error(`unexpected file in the package: ${unwanted}`);
   }
+  // Websites load these from a CDN, by these names.
+  for (const needed of ["widget.js", "widget-call.js", "widget-call.LICENSES.txt"]) {
+    if (!files.includes(`dist/${needed}`)) throw new Error(`missing from the package: dist/${needed}`);
+  }
+  // It loads with every page view of every customer's website.
+  const widget = gzipSync(readFileSync(join(root, "dist", "widget.js"))).length;
+  console.log(`dist/widget.js: ${widget} bytes gzipped`);
+  if (widget > 16_000) throw new Error("dist/widget.js is over 16,000 bytes gzipped");
 
   writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "smoke", private: true }));
   run("npm", ["install", tarball, "--no-audit", "--no-fund", "--ignore-scripts"], dir);
