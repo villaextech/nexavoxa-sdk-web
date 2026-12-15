@@ -160,7 +160,7 @@ function requestBody(options: CreateCallOptions): string {
   const text = JSON.stringify(payload);
   const size = new TextEncoder().encode(text).length;
   if (size > MAX_BODY_BYTES) {
-    // Checked here because the API's 413 has no CORS headers: the page would see a blocked request.
+    // Checked here so the page's author hears why, in words about metadata, before anything is sent.
     throw new RangeError(
       `The request is ${size} bytes; the API takes at most ${MAX_BODY_BYTES}. Send less metadata.`,
     );

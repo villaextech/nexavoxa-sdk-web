@@ -312,9 +312,7 @@ The page calls the API from your website, so the browser applies CORS:
   cookies. The browser sends it without a preflight.
 - When the origin is not allowed, the API answers without CORS headers, so the browser hides the
   answer from the page: `startCall` rejects with an `OriginNotAllowedError`, and the browser's
-  console shows a CORS error. Until the API knows the key it can't know which origins to allow, so
-  an unknown `public_key`, too many calls from one address and a body over 4 KB look the same to
-  the page.
+  console shows a CORS error. Every other refusal can be read by the page, and has its own error.
 - A page opened from a file (`file://`) has no origin, and is always refused: serve it from a local
   web server instead.
 
